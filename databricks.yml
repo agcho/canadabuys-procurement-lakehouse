@@ -1,0 +1,8 @@
+bundle:
+  name: canadabuys_lakehouse
+include:
+  - resources/*.yml
+targets:
+  dev:
+    default: true
+    mode: development
