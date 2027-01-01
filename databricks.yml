@@ -1,5 +1,5 @@
 bundle:
-  name: canadabuys_lakehouse
+  name: canadabuys-procurement-lakehouse
 include:
   - resources/*.yml
 targets:

@@ -1,0 +1,37 @@
+resources:
+  pipelines:
+    medallion:
+      name: canadabuys_medallion
+      catalog: procurement
+      schema: bronze
+      serverless: true
+      libraries:
+        - file: {path: ../transformations/bronze.py}
+        - file: {path: ../transformations/silver.py}
+        - file: {path: ../transformations/gold.py}
+  jobs:
+    daily:
+      name: canadabuys_daily
+      schedule: {quartz_cron_expression: "0 0 6 * * ?", timezone_id: America/Moncton}
+      tasks:
+        - task_key: setup
+          notebook_task: {notebook_path: ../job_notebooks/setup.py}
+        - task_key: medallion
+          depends_on: [{task_key: setup}]
+          pipeline_task: {pipeline_id: "${resources.pipelines.medallion.id}"}
+          max_retries: 1
+        - task_key: quality_report
+          depends_on: [{task_key: medallion}]
+          notebook_task: {notebook_path: ../job_notebooks/quality_report.py}
+        - task_key: quality_gate
+          depends_on: [{task_key: quality_report}]
+          condition_task:
+            op: LESS_THAN
+            left: "{{tasks.quality_report.values.rejected_pct}}"
+            right: "10"
+        - task_key: gold_refresh
+          depends_on: [{task_key: quality_gate, outcome: "true"}]
+          notebook_task: {notebook_path: ../job_notebooks/gold_refresh.py}
+        - task_key: publish_grants
+          depends_on: [{task_key: gold_refresh, outcome: "true"}]
+          notebook_task: {notebook_path: ../job_notebooks/grants.py}
